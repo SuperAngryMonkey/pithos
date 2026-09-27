@@ -301,7 +301,82 @@ def _mesh_uncached():
     return cards
 
 
+
+# --- Demo mode -----------------------------------------------------------
+# PITHOS_DEMO=1 serves plausible placeholder data instead of touching the
+# host. It exists so screenshots and demos can be taken without publishing
+# real hostnames, tailnet addresses or client project names. Addresses use
+# the documentation ranges: RFC 5737 for LAN, 100.64.0.0/10 for tailnet.
+DEMO = _env("DEMO", "0") == "1"   # _env already prefixes PITHOS_
+
+DEMO_CONTAINERS = [
+    ("201", "web-01",      "running", "2", "2048", "16G", "10.0.10.21", "100.64.0.21",
+     "nginx reverse proxy", True),
+    ("202", "db-01",       "running", "4", "4096", "64G", "10.0.10.22", "100.64.0.22",
+     "postgres 16", True),
+    ("203", "cache-01",    "running", "1", "1024", "8G",  "10.0.10.23", "100.64.0.23",
+     "redis", True),
+    ("204", "git-runner",  "running", "4", "4096", "32G", "10.0.10.24", "100.64.0.24",
+     "CI runner", True),
+    ("205", "monitoring",  "running", "2", "2048", "24G", "10.0.10.25", "100.64.0.25",
+     "prometheus + grafana", True),
+    ("206", "docs",        "running", "1", "512",  "8G",  "10.0.10.26", "100.64.0.26",
+     "static site", True),
+    ("207", "backup-agent","running", "1", "512",  "8G",  "10.0.10.27", "100.64.0.27",
+     "nightly offsite sync", True),
+    ("208", "staging",     "stopped", "2", "2048", "16G", "", "", "rebuilt weekly", False),
+    ("209", "sandbox",     "stopped", "1", "1024", "8G",  "", "", "", True),
+]
+
+
+def demo_containers():
+    return [{
+        "vmid": v, "name": n, "status": s, "cores": c, "memory": m, "disk": d,
+        "storage": "local-zfs", "lan_ip": lan, "ts_ip": ts,
+        "description": desc, "tags": "", "onboot": ob,
+    } for (v, n, s, c, m, d, lan, ts, desc, ob) in DEMO_CONTAINERS]
+
+
+def demo_metrics():
+    return {
+        "hostname": "pve-01", "ct_count": 9, "vm_count": 2, "next_vmid": 210,
+        "ts_peers": 14, "template_ready": True, "default_storage": "local-zfs",
+        "storages": [{"name": "local-zfs", "type": "zfspool", "active": "active"},
+                     {"name": "local", "type": "dir", "active": "active"}],
+        "cores": 8, "load1": 0.42,
+        "mem_total": 34359738368, "mem_avail": 21474836480,
+        "store_name": "local-zfs", "store_total": 1000204886016,
+        "store_avail": 743075610624,
+    }
+
+
+def demo_mesh():
+    return [
+        {"reachable": True, "self": True, "host": "pve-01", "hostname": "pve-01",
+         "ct_count": 9, "vm_count": 2, "cores": 8, "load1": 0.42,
+         "mem_total": 34359738368, "mem_avail": 21474836480,
+         "store_name": "local-zfs", "store_total": 1000204886016,
+         "store_avail": 743075610624},
+        {"reachable": True, "self": False, "host": "100.64.0.2", "hostname": "pve-02",
+         "ct_count": 4, "vm_count": 1, "cores": 4, "load1": 0.18,
+         "mem_total": 17179869184, "mem_avail": 11811160064,
+         "store_name": "local-lvm", "store_total": 2000398934016,
+         "store_avail": 1610612736000},
+    ]
+
+
+def demo_bridges():
+    return [{"name": "vmbr0", "cidr": "10.0.10.1/24", "public": False},
+            {"name": "vmbr1", "cidr": "192.0.2.1/24", "public": True}]
+
+
+def demo_templates():
+    return [{"vmid": "9000", "name": "tailscale-tmpl", "kind": "lxc"},
+            {"vmid": "9001", "name": "win2019-tmpl", "kind": "vm"},
+            {"vmid": "9002", "name": "win11-tmpl", "kind": "vm"}]
+
 def mesh_status():
+    if DEMO: return demo_mesh()
     return _swr("mesh", _mesh_uncached, ttl=MESH_CACHE_TTL)
 
 
@@ -386,6 +461,7 @@ def _list_bridges_uncached():
 
 
 def list_bridges():
+    if DEMO: return demo_bridges()
     return _swr("bridges", _list_bridges_uncached)
 
 def _list_templates_uncached():
@@ -441,6 +517,7 @@ def _list_templates_uncached():
 
 
 def list_templates():
+    if DEMO: return demo_templates()
     return _swr("templates", _list_templates_uncached)
 
 def next_free_vmid(start=200):
@@ -582,6 +659,7 @@ def _host_metrics_uncached():
 
 
 def host_metrics():
+    if DEMO: return demo_metrics()
     return _swr("metrics", _host_metrics_uncached)
 
 
@@ -664,6 +742,7 @@ def _list_containers_uncached():
 
 
 def list_containers():
+    if DEMO: return demo_containers()
     return _swr("containers", _list_containers_uncached)
 
 
@@ -890,7 +969,7 @@ INDEX = r"""<!doctype html><html><head><meta charset="utf-8"><script>(function()
 .hist-table td{padding:8px;border-bottom:var(--border-subtle);}
 .hist-status.success{color:var(--acc3);} .hist-status.failed{color:var(--danger);} .hist-status.partial{color:var(--acc2);}
 </style></head><body>
-<div class="hdr"><div class="hdr-left"><div class="logo">PITHOS</div><div class="subtitle">LXC PROVISIONER // {{ m.hostname }}</div></div>
+<div class="hdr"><div class="hdr-left"><div class="logo">PITHOS</div><div class="subtitle">{% if demo %}DEMO MODE &mdash; SAMPLE DATA{% else %}LXC PROVISIONER // {{ m.hostname }}{% endif %}</div></div>
 <div class="hdr-right"><button class="themebtn" id="tt" type="button" title="Switch light/dark">THEME</button><div class="clock" id="clock">--:--:--</div><div class="status-dot"></div><div class="status-txt">OPERATIONAL</div></div></div>
 
 <div class="metrics">
@@ -1257,7 +1336,7 @@ def index():
         templates=list_templates(), default_template=str(TEMPLATE_VMID),
         bridges=list_bridges(),
         mesh=mesh_status(),
-        dropbox_ready=dropbox_ready(), isos=list_isos(),
+        dropbox_ready=dropbox_ready(), isos=list_isos(), demo=DEMO,
         history=transfer_history())
 
 
@@ -1316,6 +1395,8 @@ def api_mesh():
 
 @app.route("/dbx-upload-stream", methods=["POST"])
 def dbx_upload_stream():
+    if DEMO:
+        return Response("[!] Demo mode - no changes are made.\n", mimetype="text/plain")
     """Stream a Dropbox upload. Paths are validated against the host's real ISO
     list, so a crafted post cannot exfiltrate an arbitrary file."""
     if not dropbox_ready():
@@ -1347,6 +1428,8 @@ def dbx_upload_stream():
 
 @app.route("/clone-stream", methods=["POST"])
 def clone_stream():
+    if DEMO:
+        return Response("[!] Demo mode - no changes are made.\n", mimetype="text/plain")
     if not template_exists():
         return Response("[!] No template at VMID " + str(TEMPLATE_VMID) + "\n", mimetype="text/plain")
     hostname = request.form.get("hostname", "").strip()
@@ -1416,6 +1499,8 @@ def clone_stream():
 
 @app.route("/transfer-stream", methods=["POST"])
 def transfer_stream():
+    if DEMO:
+        return Response("[!] Demo mode - no changes are made.\n", mimetype="text/plain")
     vmid = request.form.get("vmid", "").strip()
     dest = request.form.get("dest", "").strip()
     storage = request.form.get("storage", "").strip()
