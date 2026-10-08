@@ -174,7 +174,9 @@ echo "[*] Finding free VMID on destination..."
 DEST_VMID=$(ssh -o BatchMode=yes root@"$DEST_FQDN" 'bash -s' <<'REMOTE'
 used=""
 for cmd in "pct list" "qm list"; do
-    used="$used $($cmd 2>/dev/null | awk 'NR>1 {print $1}')"
+    # tr: pct/qm print one VMID per line, and the space-delimited match below
+    # needs them on one line - without it every VMID looked free.
+    used="$used $($cmd 2>/dev/null | awk 'NR>1 {print $1}' | tr '\n' ' ')"
 done
 v=200
 while echo " $used " | grep -q " $v "; do

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pithos v0.9.1 - LXC and VM provisioner + host-to-host transfer.
+"""Pithos v0.9.2 - LXC and VM provisioner + host-to-host transfer.
 
 v0.2.2: optional HTTP Basic Auth covering every route (see AUTH_FILE below).
 v0.2.3: parallel inventory gathering + stale-while-revalidate cache, so the
@@ -37,6 +37,9 @@ distributed; install generates a credential instead of running open.
 v0.8.1: light theme matching Clio, with a header toggle.
 v0.9.0: one-command install via bootstrap.sh; PROVISION/ADVANCED/HELP tabs,
 with host-to-cloud Dropbox upload and in-app documentation.
+v0.9.2: pithos-transfer picks a genuinely free destination VMID (the probe
+    treated every VMID as free once the destination had any guest), and VM
+    clones apply cores/memory with qm instead of pct.
 """
 import subprocess
 import re
@@ -1474,18 +1477,23 @@ def clone_stream():
             if proc.returncode != 0:
                 yield "[!] Clone failed (exit " + str(proc.returncode) + ")\n"; return
             if cores or memory:
-                args = ["pct", "set", str(vmid_int)]
-                if cores: args += ["-cores", cores]
-                if memory: args += ["-memory", memory]
+                # pct for containers, qm for VMs - pct set on a VM fails.
+                args = ["pct" if _kind == "lxc" else "qm", "set", str(vmid_int)]
+                if cores: args += ["--cores", cores]
+                if memory: args += ["--memory", memory]
                 yield "[*] Applying CPU/memory overrides...\n"
                 r = subprocess.run(args, capture_output=True, text=True)
                 if r.stdout: yield r.stdout
                 if r.stderr: yield r.stderr
-            if disk and int(disk) > 4:
+            if disk and _kind != "lxc":
+                yield "[*] Disk resize skipped - resize a VM's disk in Proxmox.\n"
+            elif disk and int(disk) > 4:
                 yield "[*] Resizing rootfs to " + disk + "G...\n"
                 r = subprocess.run(["pct", "resize", str(vmid_int), "rootfs", disk + "G"], capture_output=True, text=True)
                 if r.stdout: yield r.stdout
-            if rootpw:
+            if rootpw and _kind != "lxc":
+                yield "[*] Root password skipped - not applicable to VM templates.\n"
+            elif rootpw:
                 yield "[*] Setting root password...\n"
                 subprocess.run(["pct", "exec", str(vmid_int), "--", "bash", "-c", "echo 'root:" + rootpw + "' | chpasswd"],
                                capture_output=True, text=True)
