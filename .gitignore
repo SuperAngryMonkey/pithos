@@ -25,3 +25,8 @@ venv/
 
 # Logs
 *.log
+
+# Build output
+dist/
+build/
+*.egg-info/

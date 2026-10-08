@@ -4,7 +4,7 @@ server without involving Claude Code. Run from the mcp/ dir:
 
     ./.venv/bin/python check_mcp.py
 
-Success prints the server name and the three tool names. If this works but
+Success prints the server name and its tool names. If this works but
 Claude Code shows the server as failed, the problem is the `claude mcp add`
 registration line, not the server.
 """
@@ -20,8 +20,8 @@ async def main():
     # must be forwarded explicitly or the server exits before the handshake.
     env = {k: v for k, v in os.environ.items()
            if k.startswith(("PITHOS_", "TUPPERWARE_")) or k in ("PATH", "HOME")}
-    if not (env.get("PITHOS_URL") or env.get("TUPPERWARE_URL")):
-        print("PITHOS_URL is not set - export it before running this check.",
+    if not any(env.get(k) for k in ("PITHOS_URL", "PITHOS_HOSTS", "TUPPERWARE_URL")):
+        print("Set PITHOS_URL (or PITHOS_HOSTS) before running this check.",
               file=sys.stderr)
         raise SystemExit(2)
     params = StdioServerParameters(command="./.venv/bin/python",

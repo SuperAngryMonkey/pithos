@@ -273,7 +273,7 @@ The CLI doesn't take resource overrides — it inherits template defaults (1 CPU
 
 ### MCP (Claude Code / Claude Desktop)
 
-Provision from an AI client instead of the browser or shell. The `mcp/` directory ships a stdio MCP server that wraps the same provisioning path, exposing three tools — `pithos_host_status`, `pithos_list_containers`, and `pithos_provision` (dry-run by default; no destroy tool). It's an HTTP client to this web app, so it runs no `pct` / SSH itself.
+Provision from an AI client instead of the browser or shell. `pithos-mcp` is a stdio MCP server, installable with `uvx pithos-mcp`, that talks to this web app over HTTP - it runs no `pct`, `qm` or SSH itself. It covers one host or several (`PITHOS_HOSTS`), lists templates, bridges, containers, disks and the mesh, and provisions with `pithos_provision`, which is dry-run by default, keeps guests off public bridges unless told otherwise, and has no destroy counterpart.
 
 See [`mcp/README.md`](mcp/README.md) for setup and [`docs/mcp.md`](docs/mcp.md) for the design.
 
@@ -342,13 +342,15 @@ The file is re-read when it changes, so rotating a password needs no restart.
 | `PITHOS_CACHE_TTL` | `30` | Seconds before cached inventory and host metrics are refreshed. Expired data is served immediately while a background thread refreshes it, so requests never block on `pct`. Clone and transfer bust the cache on completion. |
 | `PITHOS_DISK_CACHE_TTL` | `600` | Seconds before cached SMART disk data is refreshed. Longer than the inventory TTL because `smartctl` is slow and drive health moves slowly. |
 
-And in the MCP client's environment (see [`mcp/README.md`](mcp/README.md)):
+And in the MCP client's environment (full detail in [`mcp/README.md`](mcp/README.md)):
 
 | Variable | Default | What it does |
 |---|---|---|
-| `PITHOS_URL` | *(required)* | Base URL of the web app the MCP talks to, e.g. `http://100.64.0.5:8080`. |
-| `PITHOS_USER` / `PITHOS_PASS` | *(unset)* | Basic Auth credentials, when the target host has an auth file. Leave unset against an un-authed host. |
-| `PITHOS_READ_TIMEOUT` | `45` | Seconds to wait on read calls. Raise it for slow hosts with many containers. |
+| `PITHOS_URL` | - | One host's web app, e.g. `http://100.64.0.5:8080`. Ignored when `PITHOS_HOSTS` is set. |
+| `PITHOS_HOSTS` | - | Several hosts: `name=url,...`, first is the default. A URL may carry its own `user:pass@`. |
+| `PITHOS_USER` / `PITHOS_PASS` | *(unset)* | Credential for hosts whose URL does not carry one. |
+| `PITHOS_TIMEOUT` | `600` | Seconds to wait for a provision. |
+| `PITHOS_READ_TIMEOUT` | `45` | Seconds to wait on read calls. |
 
 ### Worked examples
 
@@ -452,10 +454,13 @@ pithos/
 │   └── pithos-new.sh
 ├── webui/
 │   └── app.py                   # the Flask app
-├── mcp/                         # MCP server — provision LXCs from Claude Code / Desktop
-│   ├── pithos_mcp.py        # stdio MCP server (FastMCP)
-│   ├── check_mcp.py             # standalone handshake self-test
-│   └── README.md                # MCP quickstart
+├── mcp/                         # pithos-mcp, published to PyPI separately
+│   ├── pithos_mcp.py            # stdio MCP server (FastMCP)
+│   ├── pyproject.toml           # package metadata (tags mcp-vX.Y.Z publish it)
+│   ├── server.json              # MCP registry entry
+│   ├── tests/                   # config parsing tests
+│   ├── check_mcp.py             # handshake self-test from a checkout
+│   └── README.md                # quickstart; also the PyPI page
 └── docs/
     ├── architecture.md
     ├── troubleshooting.md

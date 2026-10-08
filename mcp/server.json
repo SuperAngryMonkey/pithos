@@ -1,0 +1,47 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.SuperAngryMonkey/pithos",
+  "description": "Provision Tailscale-joined LXCs and VMs on Proxmox via Pithos. Dry-run by default.",
+  "status": "active",
+  "repository": {
+    "url": "https://github.com/SuperAngryMonkey/pithos",
+    "source": "github",
+    "subfolder": "mcp"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "pithos-mcp",
+      "version": "0.1.0",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        {
+          "name": "PITHOS_URL",
+          "description": "Base URL of one Pithos web app, e.g. http://100.64.0.5:8080. Use PITHOS_HOSTS instead for several hosts.",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "PITHOS_HOSTS",
+          "description": "Several hosts: name=url,name=url. First is the default. A URL may embed user:pass@ for its own credential.",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "PITHOS_USER",
+          "description": "Web app username (the installer creates 'admin').",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "PITHOS_PASS",
+          "description": "Web app password, printed once by the installer and kept in /root/.pithos/initial-password on the host.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
