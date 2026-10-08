@@ -1,84 +1,105 @@
-# Pithos MCP
+# Pithos MCP - design
 
-The `mcp/` directory ships a Model Context Protocol server that lets an AI client
-(Claude Code, Claude Desktop, or any MCP-compatible client) drive provisioning —
-listing containers and cloning the golden template — without the web UI or a shell.
+`mcp/` ships `pithos-mcp`, a Model Context Protocol server that lets an AI
+client (Claude Desktop, Claude Code, or any MCP client) read Pithos hosts and
+provision on them without the browser or a shell. Setup lives in
+[`mcp/README.md`](../mcp/README.md), which is also the PyPI page. This file is
+the why.
 
-## What it is
+## Shape
 
-A stdio MCP server (`mcp/pithos_mcp.py`, built on FastMCP) that is a **thin
-HTTP client** over the Pithos web app. It runs no `pct` or SSH itself; every
-action goes through the same HTTP endpoints the browser UI uses. That is the whole
-security posture: the server has no more reach than a web-UI user on the tailnet,
-and far less code in which to get it wrong.
+A stdio server that is a **thin HTTP client** over the Pithos web app on each
+host. It runs no `pct`, `qm` or SSH. Every action is a call to an endpoint the
+browser UI already uses, so the server has no more reach than someone signed in
+to the web UI - and much less code in which to get that wrong.
 
 ```
-┌──────────────┐  stdio   ┌────────────────────┐  HTTP    ┌───────────────────────┐
-│  Claude Code │ ───────→ │  pithos_mcp.py │ ───────→ │  Pithos (Flask)   │
-│  / Desktop   │  (MCP)   │  (HTTP client)     │          │  /api/*, /clone-stream│
-└──────────────┘          └────────────────────┘          └───────────┬───────────┘
-                                                                       ▼
-                                                            pct clone → tailnet join
+┌──────────────┐  stdio   ┌──────────────┐  HTTP + Basic auth   ┌────────────────────┐
+│  AI client   │ ───────→ │  pithos-mcp  │ ───────────────────→ │ Pithos on host A   │
+│              │  (MCP)   │  (no root)   │ ──────────┐          │ /api/*, /clone-... │
+└──────────────┘          └──────────────┘           │          └─────────┬──────────┘
+                                                     └──→ host B, C ...   ▼
+                                                                 pct/qm clone → tailnet join
 ```
 
 ## Tools
 
-| Tool | Kind | Backing endpoint | Notes |
-|---|---|---|---|
-| `pithos_host_status` | read | `GET /api/status` | counts, tailnet peers, next free VMID, storage backends, template readiness |
-| `pithos_list_containers` | read | `GET /api/containers` | LXC inventory (template excluded) |
-| `pithos_provision` | write | `POST /clone-stream` | clone + join tailnet; **dry-run by default** |
-
-No destroy or transfer tool is exposed — provisioning and reads only, by design.
-
-### `pithos_provision` safety
-
-`dry_run` defaults to `True`. A dry run resolves the plan (target VMID, storage,
-sizing) from `/api/status` and returns it **without creating anything**. To
-actually clone, the client calls again with `dry_run=False`. In Claude Desktop
-each call is separately user-approved, so a real provision is two deliberate
-approvals — plan, then execute.
-
-## Endpoints added to the web app (v0.2.1)
-
-The MCP needs machine-readable reads, so `webui/app.py` gained:
-
-- `GET /api/status` — `host_metrics()` plus `storages`, `default_storage`, `template_ready`
-- `GET /api/containers` — `{"containers": [...]}`
-
-Both are read-only JSON wrappers around functions the dashboard already used.
-
-Since v0.2.2 they are covered by the web app's HTTP Basic Auth when the host has an
-auth file, and since v0.2.6 by `PITHOS_ALLOW_SOURCES` when that is set — so the
-MCP must authenticate like any other client (see Configuration below). On a host with
-neither configured they remain open, consistent with the tailnet-only access model.
-
-## Configuration
-
-| Env | Default | Notes |
+| Tool | Kind | Endpoint |
 |---|---|---|
-| `PITHOS_URL` | _(required)_ | Base URL of the web app, e.g. `http://192.0.2.9:8080` (placeholder address). Use the tailnet IP / MagicDNS name if the client isn't on the app's LAN. |
-| `PITHOS_USER` | _(unset)_ | Basic Auth username, when the target host has an auth file. |
-| `PITHOS_PASS` | _(unset)_ | Basic Auth password. Both must be set; leave both unset against an un-authed host. |
-| `PITHOS_TIMEOUT` | `600` | Provision timeout (s). A clone plus network wait can take minutes. |
-| `PITHOS_READ_TIMEOUT` | `45` | Read-call timeout (s). Raise for slow hosts with many containers. |
+| `pithos_list_hosts` | read | local config only |
+| `pithos_host_status` | read | `GET /api/status` |
+| `pithos_list_containers` | read | `GET /api/containers` |
+| `pithos_list_templates` | read | `GET /api/templates` |
+| `pithos_list_bridges` | read | `GET /api/bridges` |
+| `pithos_mesh` | read | `GET /api/mesh` |
+| `pithos_disk_health` | read | `GET /api/disks` |
+| `pithos_provision` | write | `POST /clone-stream` |
 
-A `401` from any tool means the host has auth on and the client env is missing or wrong;
-a `403` means the client's source address is outside that host's `PITHOS_ALLOW_SOURCES`.
-The full server-side reference is in the [README Configuration section](../README.md#configuration).
+There is no destroy, stop or transfer tool. Removing a guest, or moving one
+between hosts, stays a human action in the web UI or the Proxmox UI. Every tool
+except `pithos_provision` carries `readOnlyHint`, so clients that honour MCP
+annotations can auto-approve reads and still ask before a write.
 
-## Setup
+## `pithos_provision` safety
 
-See [`mcp/README.md`](../mcp/README.md) for venv install and client registration
-(Claude Code `claude mcp add`, or the `claude_desktop_config.json` block for
-Claude Desktop).
+- **Dry-run by default.** The first call resolves the whole plan - host, VMID,
+  template, bridge, storage, sizing - against the host's live lists and
+  returns it without creating anything. Creating takes a second call with
+  `dry_run=false`, so in a client that asks before each call a real provision
+  is two deliberate approvals.
+- **Validated before the plan is shown.** An unknown template or bridge, a disk
+  size on a VM template, or a malformed hostname fails during the dry run,
+  not halfway through a clone.
+- **Private bridge unless told otherwise.** With no `bridge`, the server picks
+  the host's first private bridge that has an address - the same instinct as
+  the web UI, minus address-less bridges that rarely have DHCP. A bridge the
+  host flags public is refused unless `allow_public_bridge=true`, and the plan
+  marks it `PUBLIC`. This exists because one host's templates were bound to its
+  public /29: inheriting the template's bridge would have put new guests on
+  the internet.
+- **Start at boot by default**, matching the web UI since v0.3.1.
 
-## Verifying independently of a client
+## Several hosts
 
-`mcp/check_mcp.py` performs a real MCP handshake against the server and prints the
-tool list. If it prints the three tools, the server is good and any failure is
-client-side registration:
+`PITHOS_HOSTS=name=url,...` names each host; every tool takes `host=` and the
+first entry is the default. A host that keeps its own credential - typically
+an internet-facing node - carries it in its URL (`http://user:pass@host:8081`).
+Everything else uses `PITHOS_USER` / `PITHOS_PASS`. That is the same
+convention as the web app's own `PITHOS_PEERS`, so one mental model covers
+both.
+
+The client does not discover hosts from a host's mesh view. Each host it may
+provision on is listed explicitly where the client is configured, so adding a
+peer to someone's mesh never silently widens what an AI client can write to.
+`pithos_mesh` is read-only.
+
+## Credentials
+
+- Credentials are parsed out of URLs at startup and never returned by any
+  tool, echoed in an error, or logged. `pithos_list_hosts` reports only
+  whether a host is authenticated.
+- The credential is the web app's admin credential; the app has no read-only
+  role yet, so a read-only client is not possible. Treat the client config as
+  holding an admin password, because it does.
+- The installer (v0.9.0+) generates a credential on every new host. A host
+  installed with `PITHOS_NO_AUTH=1` answers without one.
+
+## Versioning
+
+The client is versioned and released separately from the host app: host
+releases are tagged `vX.Y.Z`, client releases `mcp-vX.Y.Z`, and only the
+latter trigger `.github/workflows/publish-mcp.yml` (PyPI Trusted Publishing).
+The client depends only on the documented `/api/*` JSON shapes and the
+`/clone-stream` form fields, so it works against any host from v0.6.0
+(bridge selection) onward. Against older hosts the template and bridge lists
+are missing and provisioning falls back to errors, not guesses.
+
+## Checking it
 
 ```bash
-cd mcp && ./.venv/bin/python check_mcp.py
+pithos-mcp --check       # validates config, contacts every host, exits 0/1/2
+python -m unittest discover -s mcp/tests
 ```
+
+`--check` exits 2 on a configuration error and 1 if any host is unreachable or
+rejects its credential.
