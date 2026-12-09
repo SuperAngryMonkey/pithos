@@ -388,10 +388,20 @@ async def pithos_provision(
         return {"error": f"Provisioning request failed: {_http_error(name, e)}",
                 "plan": plan, "console": "\n".join(lines)}
 
-    ok = any("[OK]" in ln for ln in lines)
-    failed = any(ln.lstrip().startswith("[!]") for ln in lines)
-    return {"dry_run": False, "success": ok and not failed,
+    return {"dry_run": False, "success": _provision_succeeded(lines),
             "plan": plan, "console": "\n".join(lines)}
+
+
+def _provision_succeeded(lines: list) -> bool:
+    """True when the web UI's clone stream reached its final success line.
+
+    /clone-stream prints "[OK] All done." only after the clone script exited 0
+    and the overrides ran; every failure path returns before it. Lines that
+    start with "[!]" are not all failures: the clone script prints
+    "[!] onboot DISABLED ..." as a warning when start_at_boot=False, which used
+    to make an intentional no-boot provision report success:false.
+    """
+    return any("[OK] All done." in ln for ln in lines)
 
 
 async def _check() -> int:
