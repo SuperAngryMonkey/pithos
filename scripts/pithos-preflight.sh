@@ -194,7 +194,7 @@ else
         info "You appear to have copied the README template literally."
         info "Generate YOUR OWN OAuth client in the Tailscale admin console:"
         info "  https://login.tailscale.com/admin/settings/oauth"
-        info "See docs/security.md for why these credentials are unique-per-tailnet."
+        info "See docs/SECURITY.md for why these credentials are unique-per-tailnet."
     else
         # Test the credentials
         TOKEN=$(curl -fsS \

@@ -24,5 +24,5 @@
 - `docs/handoff.md`: install and first steps (user-facing).
 - `docs/DESIGN.md` → `docs/architecture.md`.
 - `docs/OPERATIONS.md` → `docs/troubleshooting.md`.
-- `docs/security.md`, `docs/mcp.md`.
+- `docs/SECURITY.md`, `docs/mcp.md`.
 - `docs/CHANGELOG.md`: an index of the per-version release notes.
