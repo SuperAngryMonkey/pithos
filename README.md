@@ -373,7 +373,7 @@ Environment=PITHOS_DEFAULT_STORAGE=local-zfs
 Environment=PITHOS_HIDE_STORAGES=scratch
 ```
 
-Pair that with an auth file and a host firewall rule for the port. See [`docs/security.md`](docs/security.md) for how the layers stack.
+Pair that with an auth file and a host firewall rule for the port. See [`docs/SECURITY.md`](docs/SECURITY.md) for how the layers stack.
 
 
 
