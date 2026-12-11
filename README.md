@@ -9,7 +9,7 @@ No more `pct create` arguments. No more SSH keys to copy. No more `tailscale up`
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │  PITHOS                                       12:34:56  │
-│  LXC PROVISIONER // proxlab                       ●  OK     │
+│  LXC PROVISIONER // atlas                         ●  OK     │
 ├─────────────────────────────────────────────────────────────┤
 │  CONTAINERS  │  VMS  │  TAILNET PEERS  │  NEXT VMID         │
 │      9       │   4   │       23        │     205            │
