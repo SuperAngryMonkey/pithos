@@ -100,7 +100,7 @@ tailscale set --accept-routes=false
 
 Or bring Tailscale up without that flag in the first place:
 ```bash
-tailscale up --reset --auth-key=... --hostname=proxlab --ssh
+tailscale up --reset --auth-key=... --hostname=atlas --ssh
 # (no --accept-routes)
 ```
 
