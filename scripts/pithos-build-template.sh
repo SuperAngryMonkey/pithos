@@ -125,6 +125,7 @@ pct create "$VMID" "$TEMPLATE_PATH" \
     --swap 512 \
     --rootfs "${STORAGE}:${DISK_GB}" \
     --net0 "name=eth0,bridge=${BRIDGE},ip=dhcp,firewall=1" \
+    --nameserver "1.1.1.1 1.0.0.1" \
     --features nesting=1,keyctl=1 \
     --unprivileged 1 \
     --onboot 0 \

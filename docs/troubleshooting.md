@@ -25,7 +25,7 @@ If `/etc/resolv.conf` is empty or has bad servers, DHCP isn't pushing DNS. You c
 
 ```bash
 pct stop 9000
-pct set 9000 -nameserver "1.1.1.1 8.8.8.8"
+pct set 9000 -nameserver "1.1.1.1 1.0.0.1"
 pct start 9000
 ```
 
@@ -64,7 +64,7 @@ pct exec 9000 -- bash -c 'echo "nameserver 1.1.1.1" > /etc/resolv.conf'
 pct exec 9000 -- getent hosts deb.debian.org
 ```
 
-Permanent fix in the build script: add `--nameserver "1.1.1.1 8.8.8.8"` to the `pct create` invocation in `pithos-build-template`.
+Permanent fix in the build script: add `--nameserver "1.1.1.1 1.0.0.1"` to the `pct create` invocation in `pithos-build-template`.
 
 ---
 
