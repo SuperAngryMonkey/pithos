@@ -91,8 +91,10 @@ if ! curl -fL --progress-bar "$URL" -o "$LOCAL_FILE"; then
     exit 1
 fi
 
-SIZE_MB=$(du -m "$LOCAL_FILE" | cut -f1)
-echo "[*] Downloaded ${SIZE_MB}MB"
+# Apparent size in bytes, not disk usage (du under-reports sparse/compressed files)
+SIZE_BYTES=$(stat -c %s "$LOCAL_FILE")
+SIZE_MB=$(( (SIZE_BYTES + 1048575) / 1048576 ))
+echo "[*] Downloaded ${SIZE_MB}MB (${SIZE_BYTES} bytes)"
 
 # Restore as template
 echo "[*] Restoring as VMID $VMID on storage '$STORAGE'..."
